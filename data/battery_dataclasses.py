@@ -37,7 +37,7 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         price=97.89,              # single pack, Foxtech
         price_currency="EUR",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:0]{index=0}
+    ),
 
     DroneBatteryPack(
         brand="Gens Ace",
@@ -54,7 +54,7 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         price=114.99,             # single pack, EU store
         price_currency="EUR",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:1]{index=1}
+    ),
 
     DroneBatteryPack(
         brand="CNHL",
@@ -71,7 +71,7 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         price=70.05,              # single pack, drone-fpv-racer
         price_currency="EUR",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:2]{index=2}
+    ),
 
     DroneBatteryPack(
         brand="Ovonic",
@@ -88,7 +88,7 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         price=58.23,             
         price_currency="EUR",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:3]{index=3}
+    ),
 
     # 4S packs (14.8 V nominal)
     DroneBatteryPack(
@@ -103,10 +103,10 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         length_mm=133.0,
         width_mm=54.0,
         height_mm=33.5,
-        price=54.09,              # single pack, B&H / similar
+        price=54.09,
         price_currency="USD",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:4]{index=4}
+    ),
 
     DroneBatteryPack(
         brand="Turnigy",
@@ -120,10 +120,10 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         length_mm=147.0,
         width_mm=50.0,
         height_mm=32.0,
-        price=27.04,              # single pack, HobbyKing US
+        price=27.04,
         price_currency="USD",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:5]{index=5}
+    ),
 
     DroneBatteryPack(
         brand="Turnigy",
@@ -137,10 +137,10 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         length_mm=148.0,
         width_mm=50.0,
         height_mm=29.0,
-        price=79.99,               # price varies / not reliably visible
+        price=79.99,
         price_currency="EUR",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:6]{index=6}
+    ),
 
     DroneBatteryPack(
         brand="Zeee",
@@ -154,10 +154,10 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         length_mm=166.0,
         width_mm=49.5,
         height_mm=41.0,
-        price=158.12,               # only clear prices for 2-packs in INR/NGN; left None
+        price=158.12,
         price_currency="EUR",
         price_for_packs=1,
-    ),  # :contentReference[oaicite:7]{index=7}
+    ),
 
     DroneBatteryPack(
         brand="Gens Ace",
@@ -185,11 +185,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=22.2,
         capacity_mAh=4500,
         c_rating_cont=25.0,
-        mass_g=610.0,          # ~610 g :contentReference[oaicite:2]{index=2}
+        mass_g=610.0,
         length_mm=138.0,
         width_mm=44.0,
         height_mm=50.0,
-        price=108.82,           # £94.99 :contentReference[oaicite:3]{index=3}
+        price=108.82,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -203,11 +203,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=22.2,
         capacity_mAh=5000,
         c_rating_cont=50.0,
-        mass_g=725.0,          # ~725 g :contentReference[oaicite:4]{index=4}
+        mass_g=725.0,
         length_mm=155.0,
         width_mm=48.0,
         height_mm=48.0,
-        price=67.99,           # €67.99 (Amazon.de) :contentReference[oaicite:5]{index=5}
+        price=67.99,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -221,11 +221,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=22.2,
         capacity_mAh=5000,
         c_rating_cont=120.0,
-        mass_g=603.0,          # 603 g per pack :contentReference[oaicite:6]{index=6}
+        mass_g=603.0,
         length_mm=138.0,
         width_mm=47.0,
         height_mm=48.5,
-        price=64.83,          # US$150.99 voor 2-pack :contentReference[oaicite:7]{index=7}
+        price=64.83,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -239,11 +239,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=14.8,
         capacity_mAh=5000,
         c_rating_cont=35.0,
-        mass_g=475.0,          # 475 g :contentReference[oaicite:8]{index=8}
+        mass_g=475.0,
         length_mm=137.0,
         width_mm=44.0,
         height_mm=38.0,
-        price=67.46,           # £58.89 :contentReference[oaicite:9]{index=9}
+        price=67.46,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -257,11 +257,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=14.8,
         capacity_mAh=5000,
         c_rating_cont=50.0,
-        mass_g=526.0,          # 526 g :contentReference[oaicite:10]{index=10}
+        mass_g=526.0,
         length_mm=152.0,
         width_mm=46.0,
         height_mm=35.0,
-        price=80.18,           # £69.99 :contentReference[oaicite:11]{index=11}
+        price=80.18,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -275,11 +275,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=14.8,
         capacity_mAh=5000,
         c_rating_cont=60.0,
-        mass_g=436.0,          # ~436 g :contentReference[oaicite:12]{index=12}
+        mass_g=436.0,
         length_mm=137.0,
         width_mm=43.0,
         height_mm=34.0,
-        price=47.95,           # €47.95 :contentReference[oaicite:13]{index=13}
+        price=47.95,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -293,11 +293,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=14.8,
         capacity_mAh=6000,
         c_rating_cont=50.0,
-        mass_g=549.0,          # 549 g :contentReference[oaicite:14]{index=14}
+        mass_g=549.0,
         length_mm=155.0,
         width_mm=48.0,
         height_mm=36.0,
-        price=42.34,           # US$49.31 :contentReference[oaicite:15]{index=15}
+        price=42.34,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -311,11 +311,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=14.8,
         capacity_mAh=6000,
         c_rating_cont=60.0,
-        mass_g=556.0,          # 556 g :contentReference[oaicite:16]{index=16}
+        mass_g=556.0,
         length_mm=164.0,
         width_mm=49.0,
         height_mm=33.0,
-        price=56.63,           # A$99.45 :contentReference[oaicite:17]{index=17}
+        price=56.63,
         price_currency="EUR",
         price_for_packs=1,
     ),
@@ -329,11 +329,11 @@ NON_DJI_BATTERIES: List[DroneBatteryPack] = [
         voltage_V=22.2,
         capacity_mAh=5000,
         c_rating_cont=50.0,
-        mass_g=730.0,          # 730 g :contentReference[oaicite:18]{index=18}
+        mass_g=730.0,
         length_mm=144.0,
         width_mm=42.0,
         height_mm=43.0,
-        price=148.83,          # NZ$299.99 :contentReference[oaicite:19]{index=19}
+        price=148.83,
         price_currency="EUR",
         price_for_packs=1,
     ),

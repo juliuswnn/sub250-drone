@@ -1,0 +1,8 @@
+data/
+models/
+runs/
+results/inspections.csv
+__pycache__/
+.pytest_cache/
+.DS_Store
+*.pt

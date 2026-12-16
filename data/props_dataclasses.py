@@ -1,16 +1,15 @@
 """Two-blade propeller options from droneshop.nl (catalogue read on 2026-12-06).
 
 Diameter, pitch and blade count come from the droneshop.nl product attributes;
-weight (per propeller) from the product description. TODO (= float("nan")) means
-droneshop did not show it. price_eur is for the whole pack.
+weight (per propeller) from the product description. price_eur is for the whole pack.
 Folding props and ducted/whoop props (< 2.5 inch) are left out.
 """
 import math
 from dataclasses import dataclass
 from typing import List, Optional
 
-TODO = float("nan")  # placeholder: value still to be looked up
-INCH = 25.4
+from data.parameters import INCH
+TODO = float("nan") 
 
 
 @dataclass

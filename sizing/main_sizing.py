@@ -1,150 +1,205 @@
-"""Sizing loop: propeller -> power/torque -> battery -> ESC + motor.
+"""Sizing of the sub-250 g drone: propulsion and arm cross-section.
 
-For every propeller:
-  1. power and torque needed (power.py, from the prop diameter)
-  2. batteries that meet that power and energy (pick_non_dji_batteries)
-  3. for each battery, all feasible ESC + motor pairs (esc_motor_combinations,
-     incl. the KV checks: fast enough for n_max, not too much power at full throttle)
-  4. store mass, price and score (mass + price / EUR_PER_GRAM) of every
-     prop + battery + ESC + motor system
-The N_TOP systems with the lowest score are printed.
+1. Propulsion: for every prop -> power/torque -> batteries -> ESC + motor.
+   The pickers in final_pse_sizing_tool.py only return parts that pass all checks.
+2. Arms: every width x height from parameters.py as a cantilever, flight and crash.
 
-Run from the repository root:  python3 -m sizing.main_sizing
+Run from the repo root:  python3 -m sizing.main_sizing
 """
 import math
+from dataclasses import dataclass
 
-from sizing.final_pse_sizing_tool import (
-    battery_full_voltage,
-    compute_pack_energy,
-    esc_motor_combinations,
-    pick_non_dji_batteries,
-    print_candidates,
-    print_prop_system_option,
-)
-from sizing.power import prop_requirement
-from sizing.props_dataclasses import DRONESHOP_PROPS
+from data.parameters import *
+from data.props_dataclasses import DRONESHOP_PROPS
+from sizing import arm_beam
+from sizing.final_pse_sizing_tool import (compute_pack_energy, esc_motor_combinations,
+                                          pick_non_dji_batteries)
+from sizing.power import PropRequirement, prop_requirement, rotor_speed_rps
 
-from sizing.parameters import *  # noqa: F401,F403  (all sizing inputs)
 
-INCH = 0.0254
+@dataclass
+class PropulsionSystem:
+    prop: object
+    req: PropRequirement
+    battery: object
+    esc: object
+    motor: object
+    mass_g: float
+    price_eur: float
 
+    @property
+    def score(self) -> float:
+        return self.mass_g + self.price_eur / EUR_PER_GRAM
+
+
+@dataclass
+class ArmResult:
+    width_mm: float
+    height_mm: float
+    sigma_crash_solid_pa: float
+    sigma_crash_shell_pa: float
+    deflection_m: float
+    f1_hz: float
+    mass_four_arms_g: float
+
+
+# --- 1. Propulsion -------------------------------------------------------------
 
 def esc_mass_g(esc) -> float:
-    """Same rule as the DSE tool: a 4-in-1 counts once, single ESCs x n_rotors."""
-    return esc.weight_g if "4-in-1" in esc.model else esc.weight_g * N_ROTORS
+    """A 4-in-1 ESC counts once, single ESCs once per rotor."""
+    if "4-in-1" in esc.model:
+        return esc.weight_g
+    return esc.weight_g * N_ROTORS
 
 
 def system_price_eur(prop, battery, esc, motor) -> float:
-    """Total price: enough prop packs for all rotors, 1 battery, ESC(s), motors."""
+    """Enough prop packs for all rotors + 1 battery + ESC(s) + motors."""
     prop_packs = math.ceil(N_ROTORS / prop.n_per_pack)
-    esc_price = esc.price_eur if "4-in-1" in esc.model else esc.price_eur * N_ROTORS
-    return (prop_packs * prop.price_eur + battery.price
-            + esc_price + N_ROTORS * motor.price_eur)
+    if "4-in-1" in esc.model:
+        esc_price = esc.price_eur
+    else:
+        esc_price = esc.price_eur * N_ROTORS
+    return prop_packs * prop.price_eur + battery.price + esc_price + N_ROTORS * motor.price_eur
 
 
-def verify_system(prop, req, battery, esc, motor):
-    """Recompute every requirement for one finished system, independent of the search.
+def find_propulsion_systems() -> list[PropulsionSystem]:
+    """Every feasible prop + battery + ESC + motor, best score first.
 
-    Returns a list of (check, ok, detail) tuples.
+    The checks (voltage, current, power, torque, rpm, C-rating, energy) are done
+    inside pick_non_dji_batteries and esc_motor_combinations.
     """
-    eff = ETA_ESC * ETA_MOTOR
-    v_nom = battery.voltage_V
-    v_full = battery_full_voltage(battery)
-    p1_max = req.p_max_total_w / N_ROTORS                      # shaft power per rotor
-    n_max_rpm = req.n_max_rps * 60.0
-    n_full_rpm = motor.kv_rpm_per_V * v_nom * KV_LOAD_FACTOR
-    i_motor_max = p1_max / eff / v_nom                         # per motor at max thrust
-    p1_full = p1_max * (n_full_rpm / n_max_rpm) ** 3           # per motor at full throttle
-    i_motor_full = p1_full / eff / v_nom
-    i_batt_limit = battery.capacity_mAh / 1000.0 * battery.c_rating_cont
-    q_need = req.q_max_per_rotor_nm * (1.0 + TORQUE_SAFETY_FACTOR)
-    q_motor = 9.55 / motor.kv_rpm_per_V * motor.max_cont_current_A
-    e_need = compute_pack_energy(req.p_max_total_w, req.p_avg_total_w, AVG_FLIGHT_TIME_S,
-                                 NUMBER_OF_FLIGHTS, FRACTION_FLIGHT_MAX_POWER, M_RESERVE,
-                                 ETA_ESC, ETA_MOTOR, F_USABLE)
-    e_pack = v_nom * battery.capacity_mAh / 1000.0
-
-    return [
-        ("Full-charge voltage vs motor", v_full <= motor.max_voltage_V,
-         f"{v_full:.1f} V <= {motor.max_voltage_V:.1f} V"),
-        ("Voltage window ESC", esc.min_voltage_V <= v_nom and v_full <= esc.max_voltage_V,
-         f"{esc.min_voltage_V:.1f} <= {v_nom:.1f} and {v_full:.1f} <= {esc.max_voltage_V:.1f} V"),
-        ("Reaches max-thrust rpm", n_full_rpm >= n_max_rpm,
-         f"{n_full_rpm:.0f} >= {n_max_rpm:.0f} rpm"),
-        ("Motor current at max thrust", i_motor_max <= motor.max_cont_current_A,
-         f"{i_motor_max:.1f} A <= {motor.max_cont_current_A:.1f} A"),
-        ("Motor power at full throttle", p1_full <= motor.max_power_W,
-         f"{p1_full:.0f} W <= {motor.max_power_W:.0f} W"),
-        ("Motor/ESC current at full throttle",
-         i_motor_full <= min(motor.max_cont_current_A, esc.max_cont_current_A),
-         f"{i_motor_full:.1f} A <= {min(motor.max_cont_current_A, esc.max_cont_current_A):.1f} A"),
-        ("Battery current at full throttle", N_ROTORS * i_motor_full <= i_batt_limit,
-         f"{N_ROTORS * i_motor_full:.1f} A <= {i_batt_limit:.1f} A (C-rating)"),
-        ("Motor torque", q_motor >= q_need,
-         f"{q_motor * 1000:.1f} >= {q_need * 1000:.1f} mN m"),
-        ("Battery energy", e_pack >= e_need, f"{e_pack:.2f} Wh >= {e_need:.2f} Wh"),
-    ]
-
-
-def main() -> None:
     systems = []
-    skipped = []
-
     for prop in DRONESHOP_PROPS:
-        if math.isnan(prop.weight_g):
-            skipped.append(f"{prop.brand} {prop.model}")
+        if math.isnan(prop.weight_g):            # no weight known: can't size it
             continue
 
-        req = prop_requirement(prop.diameter_in * INCH, DESIGN_MASS_KG, N_ROTORS,
-                               TW_AVG, TW_MAX, FIGURE_OF_MERIT, CT_STATIC)
-
+        req = prop_requirement(prop.diameter_in * INCH_TO_M, DESIGN_MASS_KG,
+                               N_ROTORS, TW_AVG, TW_MAX,
+                               FIGURE_OF_MERIT, CT_STATIC)
         batteries = pick_non_dji_batteries(
             req.p_max_total_w, req.p_avg_total_w, AVG_FLIGHT_TIME_S, NUMBER_OF_FLIGHTS,
-            FRACTION_FLIGHT_MAX_POWER, M_RESERVE, ETA_ESC, ETA_MOTOR, F_USABLE,
-            v_bus=None, max_weight_g=MAX_BATTERY_MASS_G)
+            FRACTION_FLIGHT_MAX_POWER, M_RESERVE, ETA_ESC, ETA_MOTOR,
+            F_USABLE, v_bus=None, max_weight_g=MAX_BATTERY_MASS_G)
 
         for battery in batteries:
-            pairs = esc_motor_combinations(battery, N_ROTORS, req.p_max_total_w, ETA_ESC,
-                                           ETA_MOTOR, req.q_max_per_rotor_nm,
+            pairs = esc_motor_combinations(battery, N_ROTORS, req.p_max_total_w,
+                                           ETA_ESC, ETA_MOTOR, req.q_max_per_rotor_nm,
                                            TORQUE_SAFETY_FACTOR,
-                                           n_max_rpm=req.n_max_rps * 60.0,
+                                           n_max_rpm=req.n_max_rps * RPS_TO_RPM,
                                            kv_load_factor=KV_LOAD_FACTOR)
             for esc, motor in pairs:
                 price = system_price_eur(prop, battery, esc, motor)
-                if math.isnan(price):          # part without a price: cannot be ranked
+                if math.isnan(price):            # no price known: can't rank it
                     continue
-                mass = (N_ROTORS * prop.weight_g + battery.mass_g
-                        + esc_mass_g(esc) + N_ROTORS * motor.weight_g)
-                score = mass + price / EUR_PER_GRAM
-                systems.append((score, mass, price, prop, req, battery, esc, motor))
+                mass = (N_ROTORS * (prop.weight_g + motor.weight_g)
+                        + battery.mass_g + esc_mass_g(esc))
+                systems.append(PropulsionSystem(prop, req, battery, esc, motor, mass, price))
 
-    systems.sort(key=lambda s: s[0])
+    systems.sort(key=lambda system: system.score)
+    return systems
 
-    print(f"{len(systems)} feasible systems found.")
-    if skipped:
-        print(f"Skipped {len(skipped)} props without weight: {', '.join(skipped)}")
 
-    for rank, (score, mass, price, prop, req, battery, esc, motor) in enumerate(
-            systems[:N_TOP], start=1):
-        print(f"\n===== #{rank}: {mass:.1f} g, {price:.2f} EUR (score {score:.1f}) =====")
-        print(f"Prop: {prop.brand} {prop.model}, {prop.diameter_in}\" x {prop.pitch_in}, "
-              f"{prop.weight_g} g each ({N_ROTORS * prop.weight_g:.1f} g total)")
-        print(f"  Hover / avg / max power : {req.p_hover_total_w:.1f} / "
-              f"{req.p_avg_total_w:.1f} / {req.p_max_total_w:.1f} W total")
-        print(f"  Max rotor speed         : {req.n_max_rps * 60:.0f} rpm")
-        print(f"  Max torque per rotor    : {req.q_max_per_rotor_nm * 1000:.1f} mN m")
-        print(f"  Min. KV on {battery.voltage_V} V      : "
-              f"{req.n_max_rps * 60.0 / (battery.voltage_V * KV_LOAD_FACTOR):.0f} rpm/V")
-        print("Battery:")
-        print_candidates([battery])
-        print("ESC + motor:")
-        print_prop_system_option((esc, motor), N_ROTORS)
-        print("Verification:")
-        checks = verify_system(prop, req, battery, esc, motor)
-        for name, ok, detail in checks:
-            print(f"  [{'PASS' if ok else 'FAIL'}] {name:36s} {detail}")
-        if not all(ok for _, ok, _ in checks):
-            print("  !!! This system fails a check: do not use it.")
+def print_propulsion(system: PropulsionSystem, n_feasible: int) -> None:
+    req = system.req
+    e_pack = system.battery.voltage_V * system.battery.capacity_mAh / 1000.0
+    e_need = compute_pack_energy(req.p_max_total_w, req.p_avg_total_w, AVG_FLIGHT_TIME_S,
+                                 NUMBER_OF_FLIGHTS, FRACTION_FLIGHT_MAX_POWER,
+                                 M_RESERVE, ETA_ESC, ETA_MOTOR, F_USABLE)
+    lines = [
+        f"PROPULSION  ({n_feasible} feasible systems, best score shown)",
+        f"  prop      {system.prop.brand} {system.prop.model}"
+        f"  ({system.prop.diameter_in:.0f}\" x {system.prop.pitch_in})",
+        f"  motor     {system.motor.brand} {system.motor.model}",
+        f"  ESC       {system.esc.brand} {system.esc.model}",
+        f"  battery   {system.battery.brand} {system.battery.name}",
+        f"  mass      {system.mass_g:.1f} g      price  {system.price_eur:.2f} EUR",
+        f"  power     hover {req.p_hover_total_w:.1f} W | avg {req.p_avg_total_w:.1f} W"
+        f" | max {req.p_max_total_w:.1f} W",
+        f"  rotor     max {req.n_max_rps * RPS_TO_RPM:.0f} rpm"
+        f" | torque {req.q_max_per_rotor_nm * 1000:.1f} mN m",
+        f"  energy    pack {e_pack:.2f} Wh | needed {e_need:.2f} Wh"
+        f" ({AVG_FLIGHT_TIME_S:.0f} s flight)",
+        "",
+    ]
+    print("\n".join(lines))
+
+
+# --- 2. Arms ---------------------------------------------------------------------
+
+def arm_loads() -> tuple[float, float, float]:
+    """Flight load, crash load [N] and allowable stress in the crash case [Pa]."""
+    weight_n = DESIGN_MASS_KG * G0
+    f_flight = TW_MAX * weight_n / N_ROTORS
+    f_crash = CRASH_LOAD_FACTOR_G * weight_n
+    allowable = PLA_BENDING_STRENGTH_PA * PRINT_KNOCKDOWN / ARM_SAFETY_FACTOR
+    return f_flight, f_crash, allowable
+
+
+def size_arm(width_mm: float, height_mm: float) -> ArmResult:
+    """One arm section: crash stress solid and as printed (shell), plus stiffness."""
+    b = width_mm * MM_TO_M
+    h = height_mm * MM_TO_M
+    L = ARM_LENGTH_M
+    t_side = PRINT_WALL_LOOPS * PRINT_LINE_WIDTH_MM * MM_TO_M
+    t_top = PRINT_TOP_BOTTOM_LAYERS * PRINT_LAYER_HEIGHT_MM * MM_TO_M
+    f_flight, f_crash, _ = arm_loads()
+
+    i_solid = arm_beam.second_moment_of_area(b, h)
+    i_shell = arm_beam.hollow_second_moment_of_area(b, h, t_side, t_top)
+    k = arm_beam.cantilever_stiffness(PLA_BENDING_MODULUS_PA, i_shell, L)
+    area = arm_beam.printed_cross_section_area(b, h, t_side, t_top, PRINT_INFILL_FRACTION)
+    m_arm = area * L * PLA_DENSITY_KG_M3
+    m_eff = ARM_TIP_MASS_KG + CANTILEVER_EFFECTIVE_MASS_FACTOR * m_arm
+
+    return ArmResult(
+        width_mm=width_mm,
+        height_mm=height_mm,
+        sigma_crash_solid_pa=arm_beam.bending_stress(f_crash, L, i_solid, h),
+        sigma_crash_shell_pa=arm_beam.bending_stress(f_crash, L, i_shell, h),
+        deflection_m=f_flight / k,
+        f1_hz=arm_beam.first_bending_frequency(k, m_eff),
+        mass_four_arms_g=N_ROTORS * m_arm * KG_TO_G,
+    )
+
+
+def verdict(stress_pa: float, allowable_pa: float) -> str:
+    if stress_pa <= allowable_pa:
+        return "ok"
+    return "weak"
+
+
+def print_arm_sweep(prop_diameter_m: float) -> None:
+    """Table of every width x height in parameters.py."""
+    f_flight, f_crash, allowable = arm_loads()
+    hover_thrust = DESIGN_MASS_KG * G0 / N_ROTORS
+    hover_hz = rotor_speed_rps(hover_thrust, prop_diameter_m, CT_STATIC)
+    mpa = PA_TO_MPA
+
+    print(f"ARMS  (L = {ARM_LENGTH_M * M_TO_MM:.0f} mm, flight {f_flight:.2f} N,"
+          f" crash {f_crash:.1f} N, allowed {allowable * mpa:.1f} MPa,"
+          f" rotor hover {hover_hz:.0f} Hz)")
+    print(f"  shell = {PRINT_WALL_LOOPS} walls + {PRINT_TOP_BOTTOM_LAYERS} top/bottom"
+          f" layers, infill ignored for strength")
+    print("  b x h [mm] | crash solid    | crash shell    | deflection | f1 [Hz] | 4 arms [g]")
+    for width in ARM_WIDTHS_MM:
+        for height in ARM_HEIGHTS_MM:
+            arm = size_arm(width, height)
+            solid = arm.sigma_crash_solid_pa
+            shell = arm.sigma_crash_shell_pa
+            print(f"  {width:3.0f} x {height:<4.0f} | {solid * mpa:5.1f} MPa {verdict(solid, allowable):4s}"
+                  f" | {shell * mpa:5.1f} MPa {verdict(shell, allowable):4s}"
+                  f" | {arm.deflection_m * M_TO_MM:7.3f} mm | {arm.f1_hz:7.0f}"
+                  f" | {arm.mass_four_arms_g:8.1f}")
+
+
+def main() -> None:
+    systems = find_propulsion_systems()
+    if not systems:
+        raise SystemExit("No propulsion system passes all checks. Change parameters.py.")
+    best = systems[0]
+
+    print_propulsion(best, len(systems))
+    print_arm_sweep(best.prop.diameter_in * INCH_TO_M)
 
 
 if __name__ == "__main__":

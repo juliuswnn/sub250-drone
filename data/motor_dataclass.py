@@ -1036,7 +1036,7 @@ DRONE_MOTORS: List[DroneMotor] = [
         weight_g=8.6,
         diameter_mm=18.8,
         height_mm=18.2,
-        application='2.5-4 inch, 9x9 M2 mount, 1.5 mm shaft',
+        application='2.5-4 inch, M2 on 6.3 mm square (spec "9x9" = diagonal), 1.5 mm shaft',
         price_eur=12.95,
     ),
 

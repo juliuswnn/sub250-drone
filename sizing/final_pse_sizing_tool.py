@@ -1,12 +1,12 @@
+"""Battery and ESC + motor pickers from my DSE sizing tool, kept as they were.
+
+Changed: imports for the new folder layout (data/ holds the catalogues), and
+best_esc_motor_system returns None instead of a text when nothing fits.
+"""
 from typing import List, Optional, Tuple
-from sizing.parameters import *
-from sizing.motor_dataclass import *
-from sizing.battery_dataclasses import *
-from dataclasses import dataclass
-from math import ceil
-import numpy as np
 
-
+from data.battery_dataclasses import NON_DJI_BATTERIES, DroneBatteryPack
+from data.motor_dataclass import DRONE_MOTORS, ESC_SYSTEMS, DroneMotor, EscSystem
 
 
 ##############################################################
@@ -386,7 +386,7 @@ def best_esc_motor_system(battery, n_rotors: int, max_power_needed_W: float,
                                             eta_motor=eta_motor, max_torque= max_torque, torque_safety=torque_safety)
 
     if not candidates:
-        return "Did not find feasible candidates"
+        return None
 
     def total_mass_g(pair: Tuple[EscSystem, DroneMotor]) -> float:
         esc, motor = pair

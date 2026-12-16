@@ -1,11 +1,16 @@
-"""Power and torque needed per propeller, from momentum theory.
-Everything is computed for ONE rotor; vehicle total = n_rotors x per-rotor.
+"""Power, rpm and torque per propeller, from momentum theory.
+
+Everything is for ONE rotor; the vehicle total is n_rotors x per rotor.
+
+[1] Bauersfeld & Scaramuzza (2022), IEEE RA-L 7(2), doi:10.1109/LRA.2022.3145063
+[2] Bangura et al. (2016), arXiv:1601.00733
+[3] Brandt & Selig (2011), AIAA 2011-1255
 """
 
 import math
 from dataclasses import dataclass
 
-RHO = 1.225  # air density at sea level [kg/m^3]
+from data.parameters import RHO
 
 
 def disk_area_m2(prop_diameter_m: float) -> float:
