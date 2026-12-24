@@ -9,6 +9,8 @@ My logbook, newest first.
 ## TODO
 - list your print settings from the V2 pirnted frame and report in cad folder readme
 - weigh V2 frame without the motors on it
+- create new mold for better allignment with the camera center and coupon center
+- tune the brightness threshold, then bolt test with the new names
 
 ## The drone
 | | |
@@ -47,6 +49,20 @@ From `python3 -m sizing.main_sizing`. Inputs: 250 g design mass, T/W 1.3 avg / 3
 | Allowed | 30.4 MPa (76 MPa × 0.6 knockdown / 1.5 SF) |
 | 12 × 6 mm | crash 26.0 MPa · tip deflection 0.28 mm · f1 118 Hz (rotor hover 217 Hz) |
 
+## The inspection station
+<img src="img/station_overview.jpg" width="420" alt="Inspection station: light pad, camera tower, mold, Pi 5 and breadboard">
+<img src="img/station_camera_view.jpg" width="420" alt="What the camera sees: coupon C_23_1 backlit in the mold">
+
+Light pad under the part, camera on top. Light comes through the holes, the camera takes a photo, the model says if an M2 bolt fits. Press the button, the LED tells you: green good, red bad, yellow = a human should look.
+
+| | |
+|---|---|
+| Camera | Pi Camera Module 3, ~11 cm above the coupon |
+| Resolution | 0.03 mm per pixel |
+| Brain | Raspberry Pi 5 |
+| Mold | clicks into the tower with dovetails, coupon lies on the light pad |
+| Names | `C_23_5` = 2.3 mm hole, coupon 5 · `d_01_03` = drone 1, arm 3 |
+
 
 ## Code
 
@@ -58,15 +74,16 @@ python3 -m pytest               # 22 tests
 
 **Inspection** (from `qc_detector/`)
 ```bash
-python3 -m dataset.bolt_test --coupons 37   # Mac: empty sheet, fill in 1/0 per hole
-python3 -m station.capture                  # Pi: one photo per coupon
-python3 -m dataset.make_labels              # Mac
-python3 -m dataset.split_dataset            # Mac
-python3 -m model.train                      # Mac
-python3 -m model.evaluate                   # Mac: threshold + test score
-python3 -m model.export                     # Mac: NCNN for the Pi
-python3 -m station.inspect                  # Pi: button → green / red / yellow
-python3 -m pytest                           # 16 tests
+python3 -m dataset.bolt_test --coupons 37   
+python3 -m dataset.bolt_test --diameter 23 --coupons 6
+python3 -m station.capture             
+python3 -m dataset.make_labels       
+python3 -m dataset.split_dataset     
+python3 -m model.train         
+python3 -m model.evaluate              
+python3 -m model.export            
+python3 -m station.inspect              
+python3 -m pytest                      
 ```
 
 ### Detector Code Diagrams
@@ -74,6 +91,27 @@ python3 -m pytest                           # 16 tests
 <img src="img/detector_function_layout.png" alt="Which function calls which functions">
 
 ## Log
+**24 Dec — first real photos**
+<table>
+  <tr>
+    <td align="center"><img src="img/station_dots_before.jpg" width="260" alt="Light pad dot pattern"><br><sub>Before: camera sees every dot</sub></td>
+    <td align="center"><img src="img/station_diffuser_after.jpg" width="260" alt="Light pad with a sheet of paper on it"><br><sub>After: sheet of paper on top</sub></td>
+    <td align="center"><img src="img/station_wiring.jpg" width="260" alt="Pi 5 with button and LEDs on a breadboard"><br><sub>Button + 3 LEDs</sub></td>
+  </tr>
+</table>
+
+- Wired the button + 3 LEDs on a breadboard. Worked first try.
+- Camera on full resolution now. 0.03 mm per pixel, so a 2.4 mm hole is ~75 px.
+- New names for the parts: `C_23_5` and `d_01_03`.
+- First photo: 0 holes found. The camera sees every little dot of the light pad, and my holes are smaller than the gap between the dots. Sheet of paper on the pad → fixed.
+- Holes still not bright enough for the threshold. Need to tune that.
+- Coupon isn't right under the lens, it's ~7 mm off. Looking at the holes at an angle makes the far ones look 0.3 mm smaller. That's more than what I want to measure → new mold.
+
+**18–23 Dec — building the station**
+- Designed it in Fusion: base in two halves, tower with the camera on top, one mold that clicks in.
+- Printed the tower on its back, no supports.
+- Everything fit first time.
+
 **16 Dec Pipeline diagrams and finsihed pipline**
 - Some changes to the code and added tests to the pipeline.
 - Dropped the drone/turntable mode: one photo per coupon → PASS / REJECT / DOUBT.
