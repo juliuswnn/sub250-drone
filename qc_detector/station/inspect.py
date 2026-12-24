@@ -29,7 +29,6 @@ LED_FOR_VERDICT = {"PASS": "green", "REJECT": "red", "DOUBT": "yellow"}
 def detect(model: YOLO, cam) -> list:
     """Take one photo and return the detections."""
     frame = cam.capture_array("main")
-    # Picamera2's default 'BGR888' gives pixels in R,G,B order; YOLO wants B,G,R.
     image = np.ascontiguousarray(frame[:, :, 2::-1])
     result = model.predict(image, conf=cfg.DETECT_CONF, imgsz=cfg.IMGSZ,
                            agnostic_nms=True, verbose=False)[0]
@@ -91,7 +90,7 @@ def main() -> None:
                 if part_id == "":
                     break
                 if not is_valid_part_id(part_id):
-                    print("Only letters and digits please.")
+                    print("Use e.g. C_23_5 for a coupon.")
                     continue
                 verdict, problems = inspect_coupon(model, cam, io, threshold)
                 io.show(LED_FOR_VERDICT[verdict])

@@ -1,7 +1,7 @@
 """Step 1: photograph coupons on the station, one photo each.
 
-Type the coupon id (e.g. h017), put it in the mold (arm stub pointing right),
-press the button. Yellow LED = waiting for the button. Green blink = photo saved.
+Type the coupon id (e.g. C_23_5), put it in the mold , press the button.
+Yellow LED = waiting for the button. Green blink = photo saved.
 
 Run on the Pi, from the qc_detector folder:  python3 -m station.capture
 """
@@ -14,12 +14,13 @@ from station.naming import is_valid_part_id, photo_name
 
 
 def ask_part_id() -> str:
-    """Ask until we get a valid id. Empty = stop."""
+    """Ask until a valid id. Empty = stop."""
     while True:
         text = input("\nCoupon id (empty to stop): ").strip()
         if text == "" or is_valid_part_id(text):
             return text
-        print("Only letters and digits please, e.g. h017.")
+        print("Use C_<diameter>_<number> for a coupon (e.g. C_23_5)"
+              " or d_<drone>_<arm> for a drone arm (e.g. d_01_03).")
 
 
 def capture_coupon(cam, io: StationIO, part_id: str) -> None:
